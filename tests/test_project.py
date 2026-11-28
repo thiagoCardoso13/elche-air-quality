@@ -26,5 +26,16 @@ def test_image_and_docker_context_stay_in_sync():
 
 def test_scripts_run_by_docker_and_ci_are_executable():
     # A non-executable init script stops PostgreSQL from starting with the mounted volume.
-    for name in ("docker/postgres/init.sh", "scripts/init-env.sh", "scripts/check-dags.sh"):
+    for name in (
+        "docker/postgres/init.sh",
+        "scripts/init-env.sh",
+        "scripts/check-dags.sh",
+        "scripts/history.sh",
+    ):
         assert (ROOT / name).stat().st_mode & 0o111, name
+
+
+def test_services_come_back_after_a_reboot_but_the_migration_runs_once():
+    services = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]
+    assert services.pop("airflow-init")["restart"] == "no"
+    assert {service["restart"] for service in services.values()} == {"unless-stopped"}

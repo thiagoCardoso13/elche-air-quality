@@ -1,6 +1,7 @@
 name: elche-air-quality
 
 x-airflow: &airflow
+  restart: unless-stopped
   image: elche-air-quality-airflow:local
   build:
     context: .
@@ -35,6 +36,7 @@ x-airflow: &airflow
 services:
   postgres:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh}
       AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?run scripts/init-env.sh}
@@ -50,6 +52,7 @@ services:
 
   airflow-init:
     <<: *airflow
+    restart: "no"
     command: ["airflow", "db", "migrate"]
     depends_on:
       postgres:

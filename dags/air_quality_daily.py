@@ -1,4 +1,4 @@
-"""Daily air quality pipeline for Elche. Extract, load, model and alert; no schedule yet."""
+"""Daily air quality pipeline for Elche. Extract, load, model and alert, once a day."""
 
 from datetime import timedelta
 
@@ -15,9 +15,13 @@ with DAG(
     dag_id="air_quality_daily",
     description="Hourly air quality measurements for Elche, processed once a day",
     start_date=pendulum.datetime(2026, 11, 1, tz="Europe/Madrid"),
-    schedule=None,
+    # 10:00 Spanish time. No catch-up: each source file holds the whole year, so one run
+    # recovers every missed day.
+    schedule="0 10 * * *",
     catchup=False,
     max_active_runs=1,
+    dagrun_timeout=timedelta(hours=1),
+    default_args={"execution_timeout": timedelta(minutes=15)},
     tags=["air-quality", "elche"],
 ):
 
@@ -33,7 +37,12 @@ with DAG(
 
         return load()
 
-    dbt_build = BashOperator(task_id="dbt_build", bash_command=DBT.format(command="build"))
+    dbt_build = BashOperator(
+        task_id="dbt_build",
+        bash_command=DBT.format(command="build"),
+        retries=1,
+        retry_delay=timedelta(minutes=1),
+    )
 
     @task(retries=2, retry_delay=timedelta(minutes=1))
     def raise_alerts() -> int:
