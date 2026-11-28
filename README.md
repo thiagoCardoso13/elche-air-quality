@@ -1,17 +1,56 @@
 # Elche air quality pipeline
 
-Daily pipeline for the hourly air quality measurements of Elche (Spain): Apache Airflow,
-PostgreSQL and dbt, run with Docker Compose.
+[![CI](https://github.com/thiagoCardoso13/elche-air-quality/actions/workflows/ci.yml/badge.svg)](https://github.com/thiagoCardoso13/elche-air-quality/actions/workflows/ci.yml)
 
-**Status:** work in progress. The DAG downloads the source files, loads them into PostgreSQL,
-builds the dbt models, checks freshness and records alerts, once a day.
-See [docs/PLAN.md](docs/PLAN.md).
+Daily data pipeline for the hourly air quality measurements of Elche (Spain): **Apache Airflow,
+dbt and PostgreSQL**, started with Docker Compose. It downloads the data from the European
+Environment Agency, loads it without duplicates, builds tested models and records every episode
+above an EU threshold or a WHO guideline.
+
+![A pipeline run in the Airflow graph view](docs/demo.gif)
+
+```mermaid
+flowchart LR
+    EEA[(EEA download service)] --> E[extract_files]
+    E -->|Parquet| L[load_files]
+    L -->|upsert| R[(raw.measurements)]
+    R --> D[dbt_build]
+    R --> F[source_freshness]
+    D --> M[(analytics marts)]
+    M --> A[raise_alerts]
+    A --> T[(alerting.alerts)]
+```
+
+## What it handles
+
+- **Re-runs are safe.** One row per sampling point and hour; a row is only rewritten by a newer
+  publication. A second run on the same data changes nothing.
+- **A bad download does no harm.** A file is checked before it replaces the previous copy, and a
+  missing series fails the run visibly.
+- **Gaps stay visible.** Every hour is present in `int_hourly`, and daily means need 75 % of them.
+- **Clock changes.** Source hours are fixed UTC+1; days are Spanish local days of 23, 24 or 25 hours.
+- **The law changes during the data.** Each threshold has the dates it applies to, including the
+  new EU alert thresholds from 12 December 2026.
+- **Tested against a real database.** 24 tests plus dbt data tests, and a CI job that starts the
+  whole stack.
 
 ## Data
 
-Hourly NO2, O3 and SO2 from two stations in Elche, from the up-to-date (not yet verified)
-dataset of the European Environment Agency's air quality download service.
-Source: European Environment Agency (EEA). No particulate matter is offered in this feed.
+Hourly NO2, O3 and SO2 from two stations in Elche (EEA codes 03065006 and 03065007), up-to-date
+dataset, **not yet verified**. Particulate matter is not offered in this feed.
+
+Source: [European Environment Agency (EEA)](https://www.eea.europa.eu/en/legal-notice), reused
+under CC BY.
+
+### First results (1 January to 28 November 2026)
+
+| WHO 2021 guideline exceeded | Station 03065006 | Station 03065007 |
+|---|---|---|
+| O3, daily maximum 8-hour mean above 100 µg/m³ | 123 days | 123 days |
+| NO2, 24-hour mean above 25 µg/m³ | 10 days | none |
+
+No EU limit, information or alert threshold was exceeded. WHO guidelines are health
+recommendations, not law.
 
 ## Loading
 
@@ -60,6 +99,14 @@ Earlier missed days need no catch-up, because each source file holds the whole y
 ```bash
 ./scripts/history.sh   # the last runs and how long they took
 ```
+
+## Limitations
+
+- Runs on one machine; there is no hosted instance and no notification is sent for alerts.
+- Source data is provisional and may be corrected by the publisher.
+- Each source file holds the current year only, so a run in early January may miss the last
+  hours of December.
+- Dates of the new EU thresholds follow the directive; Spain's transposition was not checked.
 
 ## Run it locally
 

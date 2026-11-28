@@ -36,11 +36,10 @@ Confirmed in phase 1 (all six files downloaded on 2026-11-28):
 - **No PM10 / PM2.5 in this feed.** This does not mean they are not measured: the regional
   network's reports list particulates for station 03065007 (Elx - Parc de Bombers).
 - Sampling points do not update at the same time (one was two hours behind the others).
-- Hourly `Start` / `End` are in fixed UTC+1, without summer time, as stated by the EEA
-  download service (taken from a search result quoting that page). Consistent with the data:
-  at 14:04 UTC the newest hour already ended at 15:00.
-- Reuse: EEA material is CC BY, free if the European Environment Agency is credited (from
-  search results quoting the EEA copyright page and legal notice; re-read before publishing).
+- Hourly `Start` / `End` are converted to UTC+1 by the download service (read in the text of
+  its download page on 2026-11-28).
+- Reuse: EEA materials are published under CC BY unless stated otherwise (EEA legal notice,
+  read on 2026-11-28).
 
 Still open:
 
