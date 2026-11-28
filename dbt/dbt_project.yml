@@ -24,3 +24,10 @@ seeds:
       +column_types:
         pollutant_code: integer
         pollutant: text
+    limits:
+      +column_types:
+        rule_id: text
+        threshold_ugm3: double precision
+        consecutive_hours: integer
+        valid_from: date
+        valid_to: date

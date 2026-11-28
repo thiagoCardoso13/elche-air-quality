@@ -1,4 +1,4 @@
-"""Daily air quality pipeline for Elche. Extract, load and model; no schedule yet."""
+"""Daily air quality pipeline for Elche. Extract, load, model and alert; no schedule yet."""
 
 from datetime import timedelta
 
@@ -35,9 +35,16 @@ with DAG(
 
     dbt_build = BashOperator(task_id="dbt_build", bash_command=DBT.format(command="build"))
 
+    @task(retries=2, retry_delay=timedelta(minutes=1))
+    def raise_alerts() -> int:
+        from airquality.alerts import raise_alerts
+
+        return raise_alerts()
+
     # Separate from the build: stale source data fails the run but the models still refresh.
     source_freshness = BashOperator(
         task_id="source_freshness", bash_command=DBT.format(command="source freshness")
     )
 
     extract_files() >> load_files() >> [dbt_build, source_freshness]
+    dbt_build >> raise_alerts()

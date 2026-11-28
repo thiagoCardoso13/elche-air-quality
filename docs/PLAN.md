@@ -67,16 +67,9 @@ EEA API -> Airflow DAG: extract -> raw Parquet -> load (upsert) -> PostgreSQL ra
 
 ## Limits to alert on
 
-To be verified against the official texts in phase 4 and kept in a dbt seed:
-
-| Pollutant | Rule | Value (µg/m³) |
-|---|---|---|
-| NO2 | EU hourly limit / alert threshold | 200 / 400 |
-| O3 | EU information / alert threshold (1 h) | 180 / 240 |
-| SO2 | EU hourly limit | 350 |
-| NO2 | WHO 2021 guideline, 24 h mean | 25 |
-| SO2 | WHO 2021 guideline, 24 h mean | 40 |
-| O3 | WHO 2021 guideline, 8 h mean | 100 |
+Kept in `dbt/seeds/limits.csv`. EU values were read from the texts of Directive 2008/50/EC and
+Directive (EU) 2024/2881 on 2026-11-28 (publications.europa.eu). The WHO 2021 values come from
+search results quoting the guideline tables.
 
 ## Phases
 

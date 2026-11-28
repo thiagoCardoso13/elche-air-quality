@@ -25,6 +25,6 @@ with_length as (
 
 select
     *,
-    -- 75 % data capture; check the official rule before quoting daily means as compliance.
+    -- 24-hour means need 75 % of the hourly values (Directive (EU) 2024/2881, Annex V).
     valid_hours >= 0.75 * hours_in_day as is_complete
 from with_length

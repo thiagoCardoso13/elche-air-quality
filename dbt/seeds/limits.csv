@@ -1,0 +1,15 @@
+rule_id,pollutant,kind,averaging,threshold_ugm3,consecutive_hours,valid_from,valid_to,source
+eu_no2_hourly_limit,NO2,limit,1h,200,1,,2029-12-31,Directive 2008/50/EC Annex XI; Directive (EU) 2024/2881 Annex I table 2
+eu_so2_hourly_limit,SO2,limit,1h,350,1,,2029-12-31,Directive 2008/50/EC Annex XI; Directive (EU) 2024/2881 Annex I table 2
+eu_so2_daily_limit,SO2,limit,24h,125,,,2029-12-31,Directive 2008/50/EC Annex XI; Directive (EU) 2024/2881 Annex I table 2
+eu_o3_information,O3,information,1h,180,1,,,Directive 2008/50/EC Annex XII; Directive (EU) 2024/2881 Annex I section 4
+eu_o3_alert,O3,alert,1h,240,1,,,Directive 2008/50/EC Annex XII; Directive (EU) 2024/2881 Annex I section 4
+eu_no2_alert_2008,NO2,alert,1h,400,3,,2026-12-11,Directive 2008/50/EC Annex XII
+eu_so2_alert_2008,SO2,alert,1h,500,3,,2026-12-11,Directive 2008/50/EC Annex XII
+eu_no2_alert_2024,NO2,alert,1h,200,3,2026-12-12,,Directive (EU) 2024/2881 Annex I section 4
+eu_so2_alert_2024,SO2,alert,1h,350,3,2026-12-12,,Directive (EU) 2024/2881 Annex I section 4
+eu_no2_information_2024,NO2,information,1h,150,1,2026-12-12,,Directive (EU) 2024/2881 Annex I section 4
+eu_so2_information_2024,SO2,information,1h,275,1,2026-12-12,,Directive (EU) 2024/2881 Annex I section 4
+who_no2_24h,NO2,who_guideline,24h,25,,,,WHO global air quality guidelines 2021
+who_so2_24h,SO2,who_guideline,24h,40,,,,WHO global air quality guidelines 2021
+who_o3_8h,O3,who_guideline,8h_max,100,,,,WHO global air quality guidelines 2021

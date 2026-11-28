@@ -3,8 +3,8 @@
 Daily pipeline for the hourly air quality measurements of Elche (Spain): Apache Airflow,
 PostgreSQL and dbt, run with Docker Compose.
 
-**Status:** work in progress. Phases 0 to 3: the DAG downloads the source files, loads them into
-PostgreSQL, builds the dbt models and checks freshness. No alerts or schedule yet.
+**Status:** work in progress. Phases 0 to 4: the DAG downloads the source files, loads them into
+PostgreSQL, builds the dbt models, checks freshness and records alerts. No schedule yet.
 See [docs/PLAN.md](docs/PLAN.md).
 
 ## Data
@@ -32,9 +32,24 @@ docker compose exec postgres psql -U postgres -d warehouse -c "select count(*) f
 | `int_hourly` | Every hour between a series' first and last, so gaps are visible |
 | `mart_daily` | Daily mean, min and max by Spanish local day (23 or 25 hours when clocks change); a day is complete with 75 % of its hours |
 | `mart_completeness` | Valid hours per series and month |
+| `mart_exceedances` | One row per episode above a threshold |
 
 The tables are in the `analytics` schema. `dbt build` runs the models and their data tests;
 a separate task checks that the newest measured hour is not older than 48 hours.
+
+## Thresholds and alerts
+
+The rules are a dbt seed, [`dbt/seeds/limits.csv`](dbt/seeds/limits.csv), each with the dates
+it applies to: EU limit values, information and alert thresholds, and the WHO 2021 short-term
+guidelines. Directive (EU) 2024/2881 repeals 2008/50/EC on 12 December 2026 and lowers the
+NO2 and SO2 alert thresholds, so both sets are kept and each hour is judged by the rules of its
+day. The dates follow the directive; Spain's transposition has not been checked.
+
+Each new episode adds one row to `alerting.alerts`. No notification is sent yet.
+
+An episode above a limit value is not by itself a legal breach (limit values allow a number of
+exceedances per year), a WHO guideline is a health recommendation rather than a law, and the
+source data is not yet verified.
 
 ## Run it locally
 
