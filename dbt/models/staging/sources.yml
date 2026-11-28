@@ -1,0 +1,24 @@
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: measurements
+        description: One row per sampling point and hour, as published by the EEA.
+        config:
+          # Age of the newest measured hour, not of the last load.
+          loaded_at_field: end_at
+          freshness:
+            warn_after: {count: 12, period: hour}
+            error_after: {count: 48, period: hour}
+        columns:
+          - name: sampling_point
+            data_tests: [not_null]
+          - name: start_at
+            data_tests: [not_null]
+          - name: pollutant_code
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: ref('pollutants')
+                    field: pollutant_code

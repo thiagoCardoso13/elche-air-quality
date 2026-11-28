@@ -1,0 +1,8 @@
+pytest==9.2.0
+pyyaml>=6,<7
+ruff==0.17.6
+# Same versions as in the Airflow image.
+pyarrow==25.0.1
+requests==2.34.2
+psycopg2-binary==2.9.13
+-r requirements-dbt.txt

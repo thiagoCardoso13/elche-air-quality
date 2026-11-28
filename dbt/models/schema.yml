@@ -1,0 +1,32 @@
+seeds:
+  - name: pollutants
+    columns:
+      - name: pollutant_code
+        data_tests: [unique, not_null]
+
+models:
+  - name: stg_measurements
+    columns:
+      - name: sampling_point
+        data_tests: [not_null]
+      - name: station_id
+        data_tests: [not_null]
+      - name: pollutant
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["NO2", "O3", "SO2"]
+      - name: value_ugm3
+        data_tests: [not_null]
+  - name: int_hourly
+    columns:
+      - name: start_at
+        data_tests: [not_null]
+  - name: mart_daily
+    columns:
+      - name: local_date
+        data_tests: [not_null]
+  - name: mart_completeness
+    columns:
+      - name: month
+        data_tests: [not_null]

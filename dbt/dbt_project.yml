@@ -1,0 +1,26 @@
+name: air_quality
+version: "1.0.0"
+profile: air_quality
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+models:
+  air_quality:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table
+
+seeds:
+  air_quality:
+    pollutants:
+      +column_types:
+        pollutant_code: integer
+        pollutant: text

@@ -1,0 +1,80 @@
+name: elche-air-quality
+
+x-airflow: &airflow
+  image: elche-air-quality-airflow:local
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?run scripts/init-env.sh}
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+    AIRFLOW__API__SECRET_KEY: ${AIRFLOW_API_SECRET_KEY:?run scripts/init-env.sh}
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?run scripts/init-env.sh}
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:?run scripts/init-env.sh}@postgres:5432/airflow
+    PYTHONPATH: /opt/airflow/src
+    AIRQUALITY_DATA_DIR: /opt/airflow/data
+    DBT_HOST: postgres
+    DBT_USER: warehouse
+    DBT_PASSWORD: ${WAREHOUSE_DB_PASSWORD:?run scripts/init-env.sh}
+    DBT_DBNAME: warehouse
+    DBT_TARGET_PATH: /tmp/dbt-target
+    DBT_LOG_PATH: /tmp/dbt-logs
+    WAREHOUSE_DSN: postgresql://warehouse:${WAREHOUSE_DB_PASSWORD:?run scripts/init-env.sh}@postgres:5432/warehouse
+  volumes:
+    - ./dags:/opt/airflow/dags:ro
+    - ./src:/opt/airflow/src:ro
+    - ./dbt:/opt/airflow/dbt:ro
+    - airflow-logs:/opt/airflow/logs
+    - airflow-data:/opt/airflow/data
+  depends_on:
+    airflow-init:
+      condition: service_completed_successfully
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh}
+      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?run scripts/init-env.sh}
+      WAREHOUSE_DB_PASSWORD: ${WAREHOUSE_DB_PASSWORD:?run scripts/init-env.sh}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      # TCP, so it stays unhealthy while the init scripts run on the local socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      retries: 20
+
+  airflow-init:
+    <<: *airflow
+    command: ["airflow", "db", "migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  airflow-apiserver:
+    <<: *airflow
+    command: ["airflow", "api-server"]
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 10s
+      retries: 20
+      start_period: 30s
+
+  airflow-scheduler:
+    <<: *airflow
+    command: ["airflow", "scheduler"]
+
+  airflow-dag-processor:
+    <<: *airflow
+    command: ["airflow", "dag-processor"]
+
+volumes:
+  postgres-data:
+  airflow-logs:
+  airflow-data:
