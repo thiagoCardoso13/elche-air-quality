@@ -44,37 +44,6 @@ hourly_episodes as (
     having count(*) >= l.consecutive_hours
 ),
 
--- Running 8-hour means (at least 6 values), dated by the day in which the window ends.
-eight_hour as (
-    select
-        sampling_point,
-        station_id,
-        pollutant,
-        local_date,
-        case
-            when count(value_ugm3) over w >= 6 then avg(value_ugm3) over w
-        end as mean_8h
-    from {{ ref('int_hourly') }}
-    window w as (
-        partition by sampling_point order by start_at rows between 7 preceding and current row
-    )
-),
-
-daily_values as (
-    select sampling_point, station_id, pollutant, local_date, '24h' as averaging,
-        mean_ugm3 as value_ugm3
-    from {{ ref('mart_daily') }}
-    where is_complete
-
-    union all
-
-    select sampling_point, station_id, pollutant, local_date, '8h_max' as averaging,
-        max(mean_8h) as value_ugm3
-    from eight_hour
-    group by sampling_point, station_id, pollutant, local_date
-    having count(mean_8h) >= 18
-),
-
 daily_episodes as (
     select
         l.rule_id,
@@ -84,7 +53,7 @@ daily_episodes as (
         d.local_date::timestamp at time zone 'Europe/Madrid' as started_at,
         (d.local_date + 1)::timestamp at time zone 'Europe/Madrid' as ended_at,
         d.value_ugm3 as peak_ugm3
-    from daily_values as d
+    from {{ ref('mart_daily_values') }} as d
     inner join limits as l
         on l.pollutant = d.pollutant
         and l.averaging = d.averaging

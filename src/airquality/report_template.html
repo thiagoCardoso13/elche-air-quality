@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elche air quality</title>
+<style>
+:root { color-scheme: light; --page:#f4f4f2; --surface:#fcfcfb; --ink:#0b0b0b; --ink-2:#52514e;
+  --grid:#e4e3df; --s1:#2a78d6; --s2:#eb6834; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page:#111110; --surface:#1a1a19;
+  --ink:#f0efec; --ink-2:#c3c2b7; --grid:#333331; --s1:#3987e5; --s2:#d95926; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--page); color:var(--ink);
+  font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width:960px; margin:0 auto; padding:24px 16px 48px; }
+h1 { margin:0 0 4px; font-size:26px; } h2 { margin:0; font-size:17px; }
+p { margin:4px 0; } .muted { color:var(--ink-2); } a { color:inherit; }
+.card { background:var(--surface); border:1px solid var(--grid); border-radius:10px;
+  padding:16px; margin-top:16px; }
+.tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+.tiles { margin-top:16px; }
+.tiles .card { margin-top:0; }
+svg text.mark { fill:var(--ink); paint-order:stroke; stroke:var(--surface); stroke-width:4px; }
+.tiles .card b { display:block; font-size:30px; line-height:1.2; }
+.legend { display:flex; gap:16px; margin:8px 0; color:var(--ink-2); font-size:13px; }
+.key { display:inline-block; width:14px; height:3px; margin-right:6px; vertical-align:middle; }
+.plot { position:relative; } svg { display:block; width:100%; overflow:visible; touch-action:pan-y; }
+svg text { fill:var(--ink-2); font-size:11px; }
+.tip { position:absolute; top:0; pointer-events:none; background:var(--surface);
+  border:1px solid var(--grid); border-radius:6px; padding:6px 8px; font-size:12px;
+  white-space:nowrap; display:none; }
+.scroll { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; font-size:14px; font-variant-numeric:tabular-nums; }
+th, td { text-align:right; padding:6px 8px; border-bottom:1px solid var(--grid); }
+th:first-child, td:first-child { text-align:left; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Elche air quality</h1>
+  <p id="period" class="muted"></p>
+  <div id="tiles" class="tiles"></div>
+  <div id="charts"></div>
+  <section class="card"><h2>Days above the WHO guideline</h2><div class="scroll"><table id="above"></table></div></section>
+  <section class="card"><h2>Valid hours</h2><div class="scroll"><table id="complete"></table></div></section>
+  <section class="card muted">
+    <p>Source: <a href="https://www.eea.europa.eu/en/legal-notice">European Environment Agency (EEA)</a>,
+      up-to-date dataset, reused under CC BY. <strong>The measurements are not yet verified.</strong></p>
+    <p>WHO 2021 guidelines are health recommendations, not law. An episode above an EU limit value is
+      not by itself a legal breach.</p>
+    <p id="generated"></p>
+    <p><a href="https://github.com/thiagoCardoso13/elche-air-quality">Code and method on GitHub</a>.
+      This page is rebuilt by a scheduled GitHub Actions job using the same code as the Airflow
+      pipeline, which itself runs locally.</p>
+  </section>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, text) => {
+  const node = tag === "svg" || attrs.svg ? document.createElementNS(NS, tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (k !== "svg") node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const s = (tag, attrs, text) => el(tag, { ...attrs, svg: true }, text);
+const colour = i => `var(--s${i + 1})`;
+const name = station => `Station ${station}`;
+const days = [];
+for (let t = Date.parse(D.from); t <= Date.parse(D.to); t += 864e5) days.push(new Date(t).toISOString().slice(0, 10));
+
+document.getElementById("period").textContent =
+  `Hourly measurements from two stations, ${D.from} to ${D.to}. Newest hour: ${D.newest_hour} (Spain).`;
+document.getElementById("generated").textContent = `Page built ${D.generated_at} (Spain).`;
+
+function tile(value, label) {
+  const card = el("div", { class: "card" });
+  card.append(el("b", {}, value), el("span", { class: "muted" }, label));
+  document.getElementById("tiles").append(card);
+}
+for (const chart of D.charts.slice(0, 2)) {
+  tile(D.stations.map(st => chart.above[st]).join(" / "),
+    `days of ${chart.title.toLowerCase()} above the WHO guideline (${D.stations.join(" / ")})`);
+}
+tile(String(D.eu_episodes), "episodes above an EU limit, information or alert threshold");
+
+function draw(chart, holder) {
+  holder.replaceChildren();
+  const W = Math.max(holder.clientWidth, 280), H = 220, L = 34, R = 8, T = 10, B = 22;
+  const all = D.stations.flatMap(st => Object.values(chart.values[st]));
+  const highest = Math.max(chart.guideline * 1.15, ...all);
+  const step = [5, 10, 20, 25, 50, 100, 200].find(v => highest / v <= 5) || 500;
+  const top = Math.ceil(highest / step) * step;
+  const x = i => L + (W - L - R) * i / Math.max(days.length - 1, 1);
+  const y = v => T + (H - T - B) * (1 - v / top);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img",
+    "aria-label": `${chart.title}, ${chart.measure}, in micrograms per cubic metre` });
+  for (let v = 0; v <= top; v += step) {
+    svg.append(s("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--grid)" }),
+      s("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, String(v)));
+  }
+  days.forEach((d, i) => {
+    if (d.endsWith("-01") && (W > 600 || Number(d.slice(5, 7)) % 2 === 1))
+      svg.append(s("text", { x: x(i), y: H - 6 },
+        new Date(d).toLocaleString("en", { month: "short", timeZone: "UTC" })));
+  });
+  D.stations.forEach((station, n) => {
+    let path = "", pen = false;
+    days.forEach((d, i) => {
+      const v = chart.values[station][d];
+      if (v === undefined) { pen = false; return; }
+      path += `${pen ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
+      pen = true;
+    });
+    svg.append(s("path", { d: path, fill: "none", stroke: colour(n), "stroke-width": 1.6,
+      "stroke-linejoin": "round" }));
+  });
+  const g = y(chart.guideline);
+  svg.append(s("line", { x1: L, x2: W - R, y1: g, y2: g, stroke: "var(--ink)",
+    "stroke-dasharray": "5 4" }),
+    s("text", { class: "mark", x: W - R, y: g - 5, "text-anchor": "end" }, `WHO guideline ${chart.guideline}`));
+  const cross = s("line", { y1: T, y2: H - B, stroke: "var(--ink-2)", visibility: "hidden" });
+  svg.append(cross);
+  const tip = el("div", { class: "tip" });
+  const show = i => {
+    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+    tip.replaceChildren(el("div", {}, days[i]));
+    D.stations.forEach((station, n) => {
+      const v = chart.values[station][days[i]];
+      const row = el("div");
+      row.append(el("span", { class: "key", style: `background:${colour(n)}` }),
+        el("strong", {}, v === undefined ? "no data" : `${v} µg/m³`), el("span", {}, ` ${station}`));
+      tip.append(row);
+    });
+    tip.style.display = "block";
+    const px = x(i) * holder.clientWidth / W;
+    tip.style.left = `${Math.max(0, px + 12 + tip.offsetWidth > holder.clientWidth ? px - tip.offsetWidth - 12 : px + 12)}px`;
+  };
+  const hide = () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); };
+  let at = days.length - 1;
+  svg.addEventListener("pointermove", e => {
+    const box = svg.getBoundingClientRect();
+    const px = (e.clientX - box.left) * W / box.width;
+    at = Math.min(days.length - 1, Math.max(0, Math.round((px - L) / (W - L - R) * (days.length - 1))));
+    show(at);
+  });
+  svg.addEventListener("pointerleave", hide);
+  svg.setAttribute("tabindex", "0");
+  svg.addEventListener("focus", () => show(at));
+  svg.addEventListener("blur", hide);
+  svg.addEventListener("keydown", e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    at = Math.min(days.length - 1, Math.max(0, at + (e.key === "ArrowLeft" ? -1 : 1)));
+    show(at);
+  });
+  holder.append(svg, tip);
+}
+
+const plots = D.charts.map(chart => {
+  const card = el("section", { class: "card" });
+  const legend = el("div", { class: "legend" });
+  D.stations.forEach((station, n) => {
+    const item = el("span");
+    item.append(el("span", { class: "key", style: `background:${colour(n)}` }), document.createTextNode(name(station)));
+    legend.append(item);
+  });
+  const holder = el("div", { class: "plot" });
+  card.append(el("h2", {}, `${chart.title} (${chart.pollutant})`),
+    el("p", { class: "muted" }, `${chart.measure[0].toUpperCase()}${chart.measure.slice(1)}, µg/m³. Gaps are days without enough valid hours.`),
+    legend, holder);
+  document.getElementById("charts").append(card);
+  return [chart, holder];
+});
+const drawAll = () => plots.forEach(([chart, holder]) => draw(chart, holder));
+drawAll();
+addEventListener("resize", drawAll);
+
+function table(id, head, rows) {
+  const node = document.getElementById(id);
+  for (const [i, cells] of [head, ...rows].entries()) {
+    const tr = el("tr");
+    cells.forEach(c => tr.append(el(i ? "td" : "th", {}, String(c))));
+    node.append(tr);
+  }
+}
+table("above", ["Pollutant and measure", ...D.stations.map(name)],
+  D.charts.map(c => [`${c.pollutant}, ${c.measure} above ${c.guideline} µg/m³`,
+    ...D.stations.map(st => `${c.above[st]} of ${c.days[st]} days`)]));
+table("complete", ["Station", "Pollutant", "Valid hours"],
+  D.completeness.map(r => [r.station, r.pollutant, `${r.valid_pct} %`]));
+</script>
+</body>
+</html>

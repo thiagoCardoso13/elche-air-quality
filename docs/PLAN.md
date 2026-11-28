@@ -82,9 +82,7 @@ search results quoting the guideline tables.
 | 5 | Daily schedule, retries, run history | Several consecutive scheduled runs recorded |
 | 6 | README with diagram, screenshots and GIF; publish | Public repo, CI green |
 
-## Open decision: public demo
+## Public demo
 
-Airflow needs an always-on machine, and no free hosting for it has been chosen. Proposal
-for phase 6: a scheduled GitHub Actions job runs the same extraction and dbt models and
-publishes a static report to GitHub Pages, while Airflow stays the local orchestrator.
-The README must say so plainly.
+Airflow needs an always-on machine, so it stays local. A scheduled GitHub Actions job runs the
+same extraction, load and dbt models and publishes a static report to GitHub Pages.

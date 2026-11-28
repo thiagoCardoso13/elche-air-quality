@@ -44,6 +44,10 @@ models:
     columns:
       - name: month
         data_tests: [not_null]
+  - name: mart_daily_values
+    columns:
+      - name: value_ugm3
+        data_tests: [not_null]
   - name: mart_exceedances
     columns:
       - name: started_at

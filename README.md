@@ -7,6 +7,10 @@ dbt and PostgreSQL**, started with Docker Compose. It downloads the data from th
 Environment Agency, loads it without duplicates, builds tested models and records every episode
 above an EU threshold or a WHO guideline.
 
+**Live report: <https://thiagocardoso13.github.io/elche-air-quality/>** — rebuilt every day by a
+[GitHub Actions job](.github/workflows/report.yml) that runs the same extraction, load and dbt
+models. Airflow itself runs locally; the hosted page does not depend on it.
+
 ![A pipeline run in the Airflow graph view](docs/demo.gif)
 
 ```mermaid
@@ -31,7 +35,7 @@ flowchart LR
 - **Clock changes.** Source hours are fixed UTC+1; days are Spanish local days of 23, 24 or 25 hours.
 - **The law changes during the data.** Each threshold has the dates it applies to, including the
   new EU alert thresholds from 12 December 2026.
-- **Tested against a real database.** 24 tests plus dbt data tests, and a CI job that starts the
+- **Tested against a real database.** 26 tests plus dbt data tests, and a CI job that starts the
   whole stack.
 
 ## Data
@@ -71,6 +75,7 @@ docker compose exec postgres psql -U postgres -d warehouse -c "select count(*) f
 | `int_hourly` | Every hour between a series' first and last, so gaps are visible |
 | `mart_daily` | Daily mean, min and max by Spanish local day (23 or 25 hours when clocks change); a day is complete with 75 % of its hours |
 | `mart_completeness` | Valid hours per series and month |
+| `mart_daily_values` | The daily figure each WHO guideline is compared with |
 | `mart_exceedances` | One row per episode above a threshold |
 
 The tables are in the `analytics` schema. `dbt build` runs the models and their data tests;
@@ -102,7 +107,9 @@ Earlier missed days need no catch-up, because each source file holds the whole y
 
 ## Limitations
 
-- Runs on one machine; there is no hosted instance and no notification is sent for alerts.
+- Airflow runs on one machine, not hosted; no notification is sent for alerts. The public report
+  starts from an empty database on each run and keeps no alert history.
+- GitHub may delay scheduled jobs, and disables them after 60 days without repository activity.
 - Source data is provisional and may be corrected by the publisher.
 - Each source file holds the current year only, so a run in early January may miss the last
   hours of December.
